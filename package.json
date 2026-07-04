@@ -1,0 +1,141 @@
+{
+  "name": "opencode-vscode",
+  "displayName": "OpenCode VS Code",
+  "description": "Utilisez OpenCode directement dans VS Code - Chat IA, analyse de code, remplacement de la commande terminal opencode",
+  "version": "0.1.0",
+  "publisher": "opencode-community",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.94.0"
+  },
+  "categories": [
+    "Machine Learning",
+    "Chat",
+    "Programming Languages"
+  ],
+  "keywords": [
+    "opencode",
+    "ai",
+    "chat",
+    "coding agent"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "opencode-vscode.openChat",
+        "title": "OpenCode: Ouvrir le Chat"
+      },
+      {
+        "command": "opencode-vscode.addFileToChat",
+        "title": "OpenCode: Ajouter le fichier au chat"
+      },
+      {
+        "command": "opencode-vscode.addSelectionToChat",
+        "title": "OpenCode: Ajouter la sélection au chat"
+      },
+      {
+        "command": "opencode-vscode.newSession",
+        "title": "OpenCode: Nouvelle session"
+      },
+      {
+        "command": "opencode-vscode.startServer",
+        "title": "OpenCode: Démarrer le serveur"
+      },
+      {
+        "command": "opencode-vscode.stopServer",
+        "title": "OpenCode: Arrêter le serveur"
+      },
+      {
+        "command": "opencode-vscode.reconnect",
+        "title": "OpenCode: Reconnecter au serveur"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "opencode-vscode.openChat",
+        "key": "ctrl+shift+i",
+        "when": "editorTextFocus"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "opencode-vscode.addFileToChat",
+          "group": "opencode@1"
+        }
+      ],
+      "editor/context": [
+        {
+          "when": "editorHasSelection",
+          "command": "opencode-vscode.addSelectionToChat",
+          "group": "opencode@1"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "opencode-vscode",
+          "title": "OpenCode",
+          "icon": "media/opencode-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "opencode-vscode": [
+        {
+          "type": "webview",
+          "id": "opencode-vscode.chatPanel",
+          "name": "Chat"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "OpenCode VS Code",
+      "properties": {
+        "opencode-vscode.serverPort": {
+          "type": "number",
+          "default": 4096,
+          "description": "Port du serveur OpenCode (défaut: 4096)"
+        },
+        "opencode-vscode.serverHost": {
+          "type": "string",
+          "default": "127.0.0.1",
+          "description": "Hôte du serveur OpenCode"
+        },
+        "opencode-vscode.autoConnect": {
+          "type": "boolean",
+          "default": true,
+          "description": "Tenter de se connecter automatiquement au serveur au démarrage"
+        },
+        "opencode-vscode.model": {
+          "type": "string",
+          "default": "",
+          "description": "Modèle IA à utiliser (ex: anthropic/claude-sonnet-4-20250514, laisser vide pour le modèle par défaut)"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.94.0",
+    "@types/node": "^20.0.0",
+    "typescript": "^5.5.0"
+  },
+  "dependencies": {
+    "@opencode-ai/sdk": "^1.17.13"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/opencode-community/opencode-vscode"
+  }
+}

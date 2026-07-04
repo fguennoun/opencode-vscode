@@ -1,8 +1,27 @@
-import * as vscode from "vscode";
-
 type SdkModule = {
   createOpencodeClient: (config: { baseUrl: string; directory?: string }) => any;
 };
+
+export interface AgentInfo {
+  id: string;
+  description?: string;
+  model?: string;
+  mode: string;
+  hidden: boolean;
+}
+
+export interface ModelInfo {
+  id: string;
+  providerID: string;
+  name: string;
+}
+
+export interface SessionInfo {
+  id: string;
+  title: string;
+  agent?: string;
+  model?: string;
+}
 
 export class OpenCodeClient {
   private _client: any = null;
@@ -64,6 +83,91 @@ export class OpenCodeClient {
     this._connected = false;
   }
 
+  currentSessionId(): string | null {
+    return this._sessionId;
+  }
+
+  async listAgents(): Promise<AgentInfo[]> {
+    try {
+      const res = await this._client.v2.agent.list();
+      const unwrap = (d: any) => d?.data?.data ?? d?.data ?? [];
+      return (Array.isArray(unwrap(res)) ? unwrap(res) : [])
+        .filter((a: any) => !a.hidden)
+        .map((a: any) => ({ id: a.id, description: a.description, model: a.model?.id, mode: a.mode, hidden: a.hidden }));
+    } catch { return []; }
+  }
+
+  async listModels(): Promise<ModelInfo[]> {
+    try {
+      const res = await this._client.v2.model.list();
+      const unwrap = (d: any) => d?.data?.data ?? d?.data ?? [];
+      return (Array.isArray(unwrap(res)) ? unwrap(res) : [])
+        .map((m: any) => ({ id: m.id, providerID: m.providerID, name: m.name }));
+    } catch { return []; }
+  }
+
+  async listSessions(): Promise<SessionInfo[]> {
+    try {
+      const res = await this._client.session.list();
+      const list = res?.data ?? [];
+      const arr = Array.isArray(list) ? list : [];
+      return arr.map((s: any) => ({ id: s.id, title: s.title, agent: s.agent, model: s.model?.id }));
+    } catch { return []; }
+  }
+
+  async getSessionInfo(): Promise<SessionInfo | null> {
+    if (!this._sessionId) return null;
+    try {
+      const res = await this._client.session.get({ sessionID: this._sessionId });
+      const data = res?.data;
+      const s = data?.id ? data : (data?.[200] ?? null);
+      return s ? { id: s.id, title: s.title, agent: s.agent, model: s.model?.id } : null;
+    } catch { return null; }
+  }
+
+  async getConfig(): Promise<{ model?: string; default_agent?: string }> {
+    try {
+      const res = await this._client.config.get();
+      const data = res?.data;
+      const cfg = data?.model ? data : (data?.[200] ?? null);
+      return { model: cfg?.model, default_agent: cfg?.default_agent };
+    } catch { return {}; }
+  }
+
+  async setModel(model: string): Promise<boolean> {
+    try {
+      await this._client.config.update({ config: { model } });
+      return true;
+    } catch { return false; }
+  }
+
+  async setAgent(agent: string): Promise<boolean> {
+    try {
+      await this._client.config.update({ config: { default_agent: agent } });
+      return true;
+    } catch { return false; }
+  }
+
+  async switchSession(sessionId: string): Promise<boolean> {
+    try {
+      const res = await this._client.session.get({ sessionID: sessionId });
+      const data = res?.data;
+      if (data?.id || data?.[200]?.id) {
+        this._sessionId = sessionId;
+        return true;
+      }
+      return false;
+    } catch { return false; }
+  }
+
+  async newSession(title?: string): Promise<string | null> {
+    try {
+      const res = await this._client.session.create({ title: title || "OpenCode VS Code" });
+      this._sessionId = res?.data?.id ?? null;
+      return this._sessionId;
+    } catch { return null; }
+  }
+
   private async ensureSession(): Promise<string> {
     if (this._sessionId) return this._sessionId;
 
@@ -83,7 +187,8 @@ export class OpenCodeClient {
 
   async sendMessage(
     message: string,
-    onChunk: (text: string) => void
+    onChunk: (text: string) => void,
+    options?: { agent?: string; model?: string }
   ): Promise<string> {
     if (!this._client || !this._connected) {
       return "Non connecté au serveur OpenCode. Lancez 'opencode serve' dans un terminal.";
@@ -92,17 +197,16 @@ export class OpenCodeClient {
     try {
       const sessionId = await this.ensureSession();
 
-      const result = await this._client.session.prompt({
+      const body: any = {
         sessionID: sessionId,
-        parts: [
-          {
-            type: "text",
-            text: message,
-          },
-        ],
-      });
+        parts: [{ type: "text", text: message }],
+      };
+      if (options?.agent) body.agent = options.agent;
+      if (options?.model) body.model = { id: options.model, providerID: options.model.split("/")[0] };
 
-      const parts = result?.data?.parts ?? [];
+      const result = await this._client.session.prompt(body);
+
+      const parts = result?.data?.parts ?? result?.data?.[200]?.parts ?? [];
       const fullText = parts
         .filter((p: any) => p.type === "text")
         .map((p: any) => p.text)

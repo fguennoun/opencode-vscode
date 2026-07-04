@@ -64,7 +64,37 @@ Le code sera envoyé à OpenCode qui pourra l'analyser, le modifier ou répondre
 
 Cliquez sur le bouton `+` dans l'en-tête du chat, ou utilisez la commande `OpenCode: Nouvelle session`.
 
-## Commandes disponibles
+### 6. Changer de mode / agent / modèle
+
+L'en-tête du chat propose :
+- **Sélecteur Mode** : bascule entre `Plan` et `Build` (visible si ces agents existent)
+- **Sélecteur d'agent** : choisit l'agent actif parmi les agents non cachés
+- **Badge modèle** : affiche le modèle actuellement configuré
+
+Les changements sont persistés dans la configuration du serveur.
+
+### 7. Commandes slash
+
+Tapez `/` dans le champ de saisie pour les commandes rapides :
+
+| Commande | Action |
+|---|---|
+| `/plan` | Mode Plan |
+| `/build` | Mode Build |
+| `/agent <id>` | Change d'agent |
+| `/model <id>` | Change de modèle |
+| `/sessions` | Liste les sessions |
+| `/session <id>` | Bascule vers une session |
+| `/connect` | Reconnecte au serveur |
+| `/refresh` | Recharge agents/modèles |
+| `/help` | Affiche l'aide |
+| `/exit` | Ferme le chat |
+
+### 8. Panneau des sessions
+
+Cliquez sur le bouton **📋** dans l'en-tête pour lister toutes les sessions. Cliquez sur une session pour y basculer.
+
+## Commandes disponibles (VS Code)
 
 | Commande | Raccourci | Description |
 |---|---|---|
@@ -80,12 +110,13 @@ Cliquez sur le bouton `+` dans l'en-tête du chat, ou utilisez la commande `Open
 
 Le panneau de chat affiche :
 
+- **En-tête** : indicateur de connexion 🟢/🔴, sélecteurs Mode/Agent, badge modèle, boutons Sessions 📋 et Nouvelle session +
 - **Bannière de statut** : 🔴 orange si déconnecté, 🟢 vert si connecté
-- **Boutons d'action** (quand déconnecté) :
   - **▶ Démarrer** : lance le serveur OpenCode dans un terminal
   - **🔄 Reconnecter** : retente la connexion
 - **État "Connexion..."** : les boutons sont désactivés pendant la tentative
-- **Indicateur en haut** : point de couleur dans l'en-tête du panneau
+- **Panneau latéral des sessions** : liste et bascule entre sessions
+- **Pied de page** : ID de session active, bouton 🔄 Refresh
 
 ## Configuration
 
@@ -136,18 +167,31 @@ VS Code (Extension Host)
 │   ├── crée le OpenCodeClient (communication HTTP)
 │   ├── crée le OpenCodeChatPanel (WebViewProvider)
 │   ├── crée la status bar item
-│   └── enregistre les commandes
+│   └── enregistre les commandes (startServer, stopServer, reconnect)
 │
 ├── opencode/client.ts
 │   └── importe @opencode-ai/sdk/v2/client (ESM → import dynamique)
-│       ├── connect()     → global.health() + ensureSession()
-│       ├── sendMessage() → session.prompt()
-│       └── disconnect()  → nettoie l'état
+│       ├── connect()          → global.health() + ensureSession()
+│       ├── sendMessage()      → session.prompt()
+│       ├── listAgents()       → v2.agent.list()
+│       ├── listModels()       → v2.model.list()
+│       ├── setAgent()         → config.update()
+│       ├── setModel()         → config.update()
+│       ├── listSessions()     → session.list()
+│       ├── getSessionInfo()   → session.get()
+│       ├── switchSession()    → session.get() + internal state
+│       ├── newSession()       → session.create()
+│       └── getConfig()        → config.get()
 │
 └── chat/ChatPanelProvider.ts
     └── WebView (HTML/JS/CSS inliné)
-        ├── postMessage() → extension (sendMessage, startServer, reconnect)
-        └── onmessage ← extension (appendMessage, setConnected, setConnecting)
+        ├── postMessage() → extension (sendMessage, setAgent, setModel,
+        │                     startServer, reconnect, refreshAgents,
+        │                     refreshModels, listSessions, switchSession,
+        │                     newSession, getConfig)
+        └── onmessage ← extension (appendMessage, updateLastMessage,
+                             setConnected, setConnecting, agentsList,
+                             modelsList, config, sessionsList)
 ```
 
 ### SDK
